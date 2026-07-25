@@ -175,6 +175,11 @@ void tud_hid_set_report_cb(uint8_t instance, uint8_t report_id, hid_report_type_
         case USBCMD_SETMODE:
             retval = caster_setmode(x0, y0, x1, y1, (update_mode_t)param);
             break;
+        case USBCMD_SETTONE:
+            // param = lightness, x0 = contrast, both signed 16-bit
+            caster_set_tone((int16_t)param, (int16_t)x0);
+            retval = 0;
+            break;
         case USBCMD_USBBOOT:
             //iap_usbboot();
             break;

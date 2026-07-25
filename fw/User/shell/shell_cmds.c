@@ -894,7 +894,7 @@ const char shell_help_summary_setcfg[] = "Sets configuration. Remember to use sa
 typedef struct {
     const char *name;
     void *pointer;
-    enum {UINT8, UINT16, UINT32, FLOAT32, STRING} type;
+    enum {UINT8, UINT16, UINT32, INT32, FLOAT32, STRING} type;
 } cfg_var_t;
 
 cfg_var_t vars[] = {
@@ -923,6 +923,8 @@ cfg_var_t vars[] = {
     {"tcon_hact", &(config.tcon_hact), UINT16},
     {"mirror", &(config.mirror), UINT8},
     {"input_sel", &(config.input_sel), UINT8},
+    {"lightness", &(config.lightness), INT32},
+    {"contrast", &(config.contrast), INT32},
     {"bitstream", &(config.bitstream), STRING}
 };
 int num_vars = sizeof(vars) / sizeof(cfg_var_t);
@@ -936,6 +938,9 @@ static void setcfg_set_helper(shell_context_t *ctx, cfg_var_t *var, char *val) {
     }
     else if (var->type == UINT32) {
         *(uint32_t *)(var->pointer) = strtol(val, NULL, 10);
+    }
+    else if (var->type == INT32) {
+        *(int32_t *)(var->pointer) = strtol(val, NULL, 10);
     }
     else if (var->type == FLOAT32) {
         float parsed = 0.0f;
@@ -964,6 +969,9 @@ static void setcfg_get_helper(shell_context_t *ctx, cfg_var_t *var) {
     }
     else if (var->type == UINT32) {
         printf("%d\n", *(uint32_t *)(var->pointer));
+    }
+    else if (var->type == INT32) {
+        printf("%d\n", *(int32_t *)(var->pointer));
     }
     else if (var->type == FLOAT32) {
         shell_print_fixed(ctx, *(float *)(var->pointer), 3);
