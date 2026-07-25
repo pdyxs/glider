@@ -31,6 +31,7 @@
 #define USBCMD_NUKE         0x06
 #define USBCMD_USBBOOT      0x07
 #define USBCMD_RECV         0x08
+#define USBCMD_SETTONE      0x09
 
 #define USBRET_GENERALFAIL  0x00
 #define USBRET_CHKSUMFAIL   0x01
