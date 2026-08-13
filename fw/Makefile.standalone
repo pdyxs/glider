@@ -1,0 +1,105 @@
+# Standalone arm-none-eabi-gcc build replicating the STM32CubeIDE "Debug"
+# configuration in .cproject (glider_ec_rtos project), for use without
+# installing STM32CubeIDE. See fw/.cproject for the flags this mirrors.
+
+TARGET = glider_ec_rtos
+BUILD_DIR = Debug.standalone
+
+PREFIX = arm-none-eabi-
+CC = $(PREFIX)gcc
+AS = $(PREFIX)gcc
+CP = $(PREFIX)objcopy
+SZ = $(PREFIX)size
+
+MCU_FLAGS = -mcpu=cortex-m7 -mthumb -mfpu=fpv5-d16 -mfloat-abi=hard
+
+C_DEFS = \
+  -DDEBUG \
+  -DUSE_PWR_LDO_SUPPLY \
+  -DUSE_HAL_DRIVER \
+  -DSTM32H750xx \
+  -DUSBD_COMPOSITE_USE_IAD \
+  -DUSE_USBD_COMPOSITE \
+  -DUSE_FULL_LL_DRIVER
+
+C_INCLUDES = \
+  -ICore/Inc \
+  -IDrivers/STM32H7xx_HAL_Driver/Inc \
+  -IDrivers/STM32H7xx_HAL_Driver/Inc/Legacy \
+  -IDrivers/CMSIS/Device/ST/STM32H7xx/Include \
+  -IDrivers/CMSIS/Include \
+  -IMiddlewares/Third_Party/FreeRTOS/Source/include \
+  -IMiddlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2 \
+  -IMiddlewares/Third_Party/FreeRTOS/Source/portable/GCC/ARM_CM4F \
+  -IUser \
+  -IUser/shell \
+  -IUser/tinyusb/src \
+  -IUser/usbpd \
+  -IUser/spiffs/src \
+  -IUser/xmodem
+
+# GCC 14+ hard-errors on implicit declarations / incompatible pointer types;
+# the STM32CubeIDE-bundled GCC (12/13) only warned. Downgrade to match that
+# older toolchain's behavior so this reproduces the same binary as the
+# official build rather than surfacing pre-existing upstream issues.
+CFLAGS = $(MCU_FLAGS) $(C_DEFS) $(C_INCLUDES) -Os -g -Wall -fdata-sections -ffunction-sections -std=gnu11 -MMD -MP \
+  -Wno-error=implicit-function-declaration -Wno-error=incompatible-pointer-types \
+  -Wno-error=implicit-int -Wno-error=return-mismatch \
+  -Wno-error=declaration-missing-parameter-type
+ASFLAGS = $(MCU_FLAGS) -DDEBUG -x assembler-with-cpp -MMD -MP
+
+LDSCRIPT = STM32H750VBTX_FLASH.ld
+LDFLAGS = $(MCU_FLAGS) -specs=nosys.specs -specs=nano.specs -T$(LDSCRIPT) \
+  -Wl,-Map=$(BUILD_DIR)/$(TARGET).map,--cref -Wl,--gc-sections -static
+
+EXCLUDE_DIRS = \
+  User/tests \
+  User/spiffs/src/test \
+  User/spiffs/src/default \
+  User/tinyusb/hw \
+  User/tinyusb/docs \
+  User/tinyusb/lib \
+  User/tinyusb/examples \
+  User/tinyusb/tools \
+  User/tinyusb/test
+
+FIND_PRUNE = $(foreach d,$(EXCLUDE_DIRS),-path $(d) -prune -o)
+
+C_SOURCES := $(shell find Core -name '*.c') \
+  $(shell find Middlewares -name '*.c') \
+  $(shell find Drivers -name '*.c') \
+  $(shell find User $(FIND_PRUNE) -name '*.c' -print)
+
+ASM_SOURCES = Core/Startup/startup_stm32h750vbtx.s
+
+OBJECTS = $(addprefix $(BUILD_DIR)/,$(C_SOURCES:.c=.o)) $(addprefix $(BUILD_DIR)/,$(ASM_SOURCES:.s=.o))
+
+all: $(BUILD_DIR)/$(TARGET).elf $(BUILD_DIR)/$(TARGET).bin
+
+User/git_hash.h:
+	git log -n 1 --format="// Auto generated when compiling%n#define GIT_HASH \"%H\"" > $@
+
+$(BUILD_DIR)/%.o: %.c User/git_hash.h | $(BUILD_DIR)
+	@mkdir -p $(dir $@)
+	$(CC) -c $(CFLAGS) $< -o $@
+
+$(BUILD_DIR)/%.o: %.s | $(BUILD_DIR)
+	@mkdir -p $(dir $@)
+	$(AS) -c $(ASFLAGS) $< -o $@
+
+$(BUILD_DIR)/$(TARGET).elf: $(OBJECTS)
+	$(CC) $(MCU_FLAGS) $(OBJECTS) $(LDFLAGS) -o $@
+	$(SZ) $@
+
+$(BUILD_DIR)/$(TARGET).bin: $(BUILD_DIR)/$(TARGET).elf
+	$(CP) -O binary $< $@
+
+$(BUILD_DIR):
+	mkdir -p $@
+
+clean:
+	rm -rf $(BUILD_DIR) User/git_hash.h
+
+-include $(OBJECTS:.o=.d)
+
+.PHONY: all clean

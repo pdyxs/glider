@@ -19,3 +19,6 @@ Debug/
 fw/User/git_hash.h
 *.o
 utils/flash_tool/cfggen/bin
+
+# Standalone arm-none-eabi-gcc build output
+fw/Debug.standalone/
