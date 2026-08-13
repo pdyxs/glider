@@ -24,6 +24,10 @@
 #include "board.h"
 #include "app.h"
 
+// How long to wait for the PTN3460 to raise HPD before giving up. Bounded so a
+// bridge that never comes up cannot wedge the display pipeline task.
+#define PTN3460_HPD_TIMEOUT_MS  500
+
 static struct {
     SemaphoreHandle_t mutex;
     bool powered;
@@ -68,14 +72,18 @@ void ptn3460_init(void) {
 
     // wait for HPD to become high
     int ticks = 0;
+    bool hpd_up = true;
     while (gpio_get(DP_HPD) != true) {
-        ticks ++;
-        if (ticks > 500) {
-            syslog_printf("PTN3460 boot timeout\n");
+        if (ticks >= PTN3460_HPD_TIMEOUT_MS) {
+            syslog_printf("PTN3460 boot timeout after %d ms\n", ticks);
+            hpd_up = false;
+            break;
         }
+        ticks ++;
         sleep_ms(1);
     }
-    syslog_printf("PTN3460 up after %d ms\n", ticks);
+    if (hpd_up)
+        syslog_printf("PTN3460 up after %d ms\n", ticks);
 
     xSemaphoreTake(ptn_state.mutex, portMAX_DELAY);
     ptn_state.powered = true;

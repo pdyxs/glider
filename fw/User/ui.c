@@ -619,6 +619,24 @@ static bool is_selected_video_active(bool tmds_mode) {
 
 static void resume_video_frontends(void);
 
+// The PTN3460's AUX polarity is normally pushed in by usb_mux_set() when PD
+// negotiation sees a connect event. On a re-selection with no fresh connect
+// (a same-orientation replug, or a SETINPUT command) that push never happens,
+// and ptn3460_init() re-applies whatever polarity was cached from the previous
+// session. If the orientation changed in between, AUX ends up on the wrong SBU
+// pins and the link never acquires - "No signal" while the host happily drives
+// a valid mode. Pull the live orientation from the TCPC instead of trusting
+// the cache.
+static void sync_dp_aux_polarity(void) {
+    int polarity = usbpd_get_cc_polarity();
+    if (polarity < 0) {
+        syslog_print("CC polarity unknown, leaving cached AUX polarity");
+        return;
+    }
+    syslog_printf("Syncing AUX polarity to CC polarity %d", polarity);
+    ptn3460_set_aux_polarity(polarity ^ TYPEC_AUX_ORI_INV);
+}
+
 static void apply_input_selection(bool *tmds_mode) {
     switch (config.input_sel) {
     case INPUT_SEL_TMDS:
@@ -633,6 +651,7 @@ static void apply_input_selection(bool *tmds_mode) {
         *tmds_mode = false;
         syslog_print("Requesting DP input");
         ptn3460_init();
+        sync_dp_aux_polarity();
         usbpd_resume_displayport();
         adv7611_powerdown();
         caster_input_request_dp();
@@ -650,17 +669,23 @@ static void apply_input_selection(bool *tmds_mode) {
     }
 }
 
+// Give up waiting for the FPGA after this many CSR poll attempts (100ms each),
+// so a bitstream that never loads reports an error instead of wedging the task.
+#define FPGA_CSR_MAX_ATTEMPTS   100
+
 static void restart_fpga(void) {
     fpga_init(config.bitstream);
     syslog_printf("Waiting for FPGA CSR access");
-    while (true) {
+    for (int attempt = 0; attempt < FPGA_CSR_MAX_ATTEMPTS; attempt++) {
         vTaskDelay(pdMS_TO_TICKS(100));
         uint8_t result = fpga_write_reg8(CSR_ID0, 0x00);
         if (result == 0x35) {
-            break;
+            syslog_printf("FPGA up after %d ms", (attempt + 1) * 100);
+            return;
         }
     }
-    syslog_printf("FPGA up");
+    syslog_printf("FPGA CSR access timeout after %d ms",
+            FPGA_CSR_MAX_ATTEMPTS * 100);
 }
 
 static void start_display_pipeline(bool *tmds_mode, const osd_fonts_t *fonts,
@@ -680,6 +705,7 @@ static void resume_video_frontends(void) {
     adv7611_early_init();
     adv7611_init();
     ptn3460_init();
+    sync_dp_aux_polarity();
     usbpd_resume_displayport();
 }
 

@@ -23,6 +23,7 @@
 #include "platform.h"
 #include "board.h"
 #include "app.h"
+#include "fusb302.h"
 #include "wake_event_latch.h"
 
 static SemaphoreHandle_t isr_sem = NULL;
@@ -72,6 +73,10 @@ void usbpd_resume_displayport(void) {
     dp_ready = false;
     hpd_sent = false;
     usbpd_poke_task();
+}
+
+int usbpd_get_cc_polarity(void) {
+    return fusb302_get_cc_polarity(0);
 }
 
 portTASK_FUNCTION(usb_pd_task, pvParameters) {
