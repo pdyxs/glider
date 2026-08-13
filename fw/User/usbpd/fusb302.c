@@ -569,8 +569,16 @@ static int fusb302_tcpm_set_polarity(int port, int polarity)
 
 	/* Save the polarity for later */
 	state[port].cc_polarity = polarity;
-	
+
 	return 0;
+}
+
+int fusb302_get_cc_polarity(int port)
+{
+	if ((port < 0) || (port >= CONFIG_USB_PD_PORT_COUNT))
+		return -1;
+
+	return state[port].cc_polarity;
 }
 
 static int fusb302_tcpm_set_vconn(int port, int enable)

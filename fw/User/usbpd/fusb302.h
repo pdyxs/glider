@@ -215,6 +215,14 @@ enum fusb302_txfifo_tokens {
 
 extern const struct tcpm_drv fusb302_tcpm_drv;
 
+// Returns the CC polarity currently detected on a port:
+//   0 => CC1 is the CC line (not flipped)
+//   1 => CC2 is the CC line (flipped)
+//  -1 => not yet determined, or invalid port
+// Lets consumers query the live orientation rather than depending on
+// usb_mux_set() having pushed it to them on a connect event.
+int fusb302_get_cc_polarity(int port);
+
 /*
 // Common methods for TCPM implementations
 int     fusb302_init(void);

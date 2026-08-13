@@ -30,4 +30,6 @@ void usbpd_disarm_wake(void);
 bool usbpd_take_wake_event(void);
 void usbpd_suspend_displayport(void);
 void usbpd_resume_displayport(void);
+// Live CC orientation: 0 = not flipped, 1 = flipped, -1 = not yet known.
+int  usbpd_get_cc_polarity(void);
 portTASK_FUNCTION(usb_pd_task, pvParameters);
