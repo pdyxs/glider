@@ -650,6 +650,9 @@ static void apply_input_selection(bool *tmds_mode) {
     case INPUT_SEL_DP:
         *tmds_mode = false;
         syslog_print("Requesting DP input");
+        // Drop HPD while the PTN3460 is reprogrammed, so the host sees a real
+        // unplug/replug and retrains instead of keeping a stale link.
+        usbpd_suspend_displayport();
         ptn3460_init();
         sync_dp_aux_polarity();
         usbpd_resume_displayport();
@@ -704,6 +707,7 @@ static void start_display_pipeline(bool *tmds_mode, const osd_fonts_t *fonts,
 static void resume_video_frontends(void) {
     adv7611_early_init();
     adv7611_init();
+    usbpd_suspend_displayport();
     ptn3460_init();
     sync_dp_aux_polarity();
     usbpd_resume_displayport();
