@@ -31,7 +31,11 @@ bool dp_ready = false;
 static wake_event_latch_t wake_latch;
 static volatile bool hpd_sent = false;
 static volatile bool hpd_low_requested = false;
-static volatile bool displayport_suspended = false;
+// Start suspended so HPD stays low until the UI task has configured the
+// PTN3460 and calls usbpd_resume_displayport(). Raising it as soon as DP alt
+// mode is entered lets the host start EDID reads / link training against a
+// bridge that is about to be reprogrammed underneath it.
+static volatile bool displayport_suspended = true;
 
 void usbpd_isr(void) {
     BaseType_t context_switch = pdFALSE;
